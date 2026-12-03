@@ -160,6 +160,7 @@ register_language(LanguageSpec("lua", comment_prefix="-- "))
 | `TabCompletion` | Autocomplete popup with pluggable providers |
 | `CodeFolding` | Tree-sitter-based code folding with gutter indicators |
 | `CommentToggle` | Toggle line comments (Ctrl+/) with language detection |
+| `LineCommands` | Move lines up/down (Ctrl+Shift+Up/Down), duplicate selection or line (Ctrl+Shift+D) |
 | `HighlightMatchingBrackets` | Highlight matching bracket/paren/brace pairs |
 | `HighlightMatchingSelection` | Highlight all occurrences of selected text |
 | `MultiCursorPaint` | Render primary and secondary cursors |

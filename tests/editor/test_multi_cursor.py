@@ -21,6 +21,31 @@ from tests.helpers import (
 )
 
 
+class TestVerticalMovement:
+    TEXT = "\n".join(["a" * 10, "b" * 4, "c" * 8, "d" * 10, "e" * 4, "f" * 8])
+
+    def _columns(self, editor):
+        states = [editor.cursors.primary(), *editor.cursors.secondary]
+        return [s.build_cursor(editor.document()).positionInBlock() for s in states]
+
+    def test_each_cursor_keeps_its_column(self, editor):
+        editor.setPlainText(self.TEXT)
+        # Column 6 on lines 0 and 3
+        editor.cursors.replace_all([CursorState(6, 6), CursorState(31, 31)])
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        assert self._columns(editor) == [4, 4]
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        assert self._columns(editor) == [6, 6]
+
+    def test_typing_resets_the_goal_column(self, editor):
+        editor.setPlainText(self.TEXT)
+        editor.cursors.replace_all([CursorState(6, 6), CursorState(31, 31)])
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        simulate_keypress(editor, QtCore.Qt.Key.Key_X, "x")
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        assert self._columns(editor) == [5, 5]
+
+
 class TestAddingCursors:
     @pytest.mark.parametrize("text", ["aaaa", "abab"])
     def test_add_next_occurrence_next_to_the_selection(self, editor, text):
@@ -96,6 +121,25 @@ class TestAddingCursors:
         positions = [c.selectionStart() for c in cursors]
         assert 0 in positions
         assert 8 in positions
+
+    def test_add_next_occurrence_wraps_to_every_earlier_one(self, editor):
+        editor.setPlainText("foo foo foo foo foo")
+        set_cursor_selection(editor, 8, 11)  # Select the middle "foo"
+        while editor.cursors.add_next_occurrence():
+            pass
+        cursors, _ = editor.cursors.in_document_order()
+        assert [c.selectionStart() for c in cursors] == [0, 4, 8, 12, 16]
+        assert editor.cursors.primary() == CursorState(8, 11)
+
+    def test_add_next_occurrence_scrolls_to_it(self, editor):
+        editor.resize(300, 150)
+        editor.setPlainText("foo\n" + "\n" * 200 + "foo")
+        set_cursor_selection(editor, 0, 3)
+        editor.cursors.add_next_occurrence()
+        cursor = editor.cursors.secondary[0].build_cursor(editor.document())
+        assert editor.viewport().rect().contains(editor.cursorRect(cursor))
+        # The primary cursor stays put
+        assert editor.cursors.primary() == CursorState(0, 3)
 
     def test_add_cursors_to_line_ends(self, editor):
         editor.setPlainText("Line 1\nLine 2\nLine 3")

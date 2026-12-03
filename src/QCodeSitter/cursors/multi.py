@@ -172,9 +172,19 @@ class MultiCursor(QtCore.QObject):
         Args:
             operation: Where to move each cursor to
             select: Extend the selections, like holding Shift
+
+        Moving up from the first line goes to the start of the document, and
+        down from the last line goes to its end
         """
         mode = MM.KeepAnchor if select else MM.MoveAnchor
-        self._move_each(lambda qt_cursor: qt_cursor.movePosition(operation, mode))
+        # Qt's Up and Down don't move at all on the first and last lines
+        fallback = {MO.Up: MO.Start, MO.Down: MO.End}.get(operation)
+
+        def move(qt_cursor: QtGui.QTextCursor) -> None:
+            if not qt_cursor.movePosition(operation, mode) and fallback is not None:
+                qt_cursor.movePosition(fallback, mode)
+
+        self._move_each(move)
 
     def smart_home(self, select: bool = False) -> None:
         """Move every cursor to its line's indent, or to column 0 if it's there"""

@@ -405,6 +405,13 @@ class TestHighlightMatchingSelection:
         set_cursor_selection(editor, 3, 0)
         assert self.ranges(editor) == [(8, 11)]
 
+    def test_skips_occurrences_selected_by_other_cursors(self, editor):
+        """Ctrl+D selections stay visible instead of being drawn over"""
+        editor.setPlainText("foo bar foo baz foo")
+        set_cursor_selection(editor, 0, 3)
+        editor.cursors.add_next_occurrence()
+        assert self.ranges(editor) == [(16, 19)]
+
     def test_matches_case(self, editor):
         editor.setPlainText("foo Foo foo")
         set_cursor_selection(editor, 0, 3)
