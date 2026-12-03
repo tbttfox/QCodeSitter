@@ -104,6 +104,27 @@ class TestTreeManager:
         assert reparses == [1]
         assert str(editor.tree_manager.root_node) == fresh_tree_str(editor)
 
+    def test_far_apart_edits_only_mark_their_own_rows(self, editor):
+        """Multi-cursor edits don't mark every row between them as changed"""
+        editor.setPlainText("\n".join(f"x{i} = {i}" for i in range(50)))
+        doc = editor.document()
+        manager = editor.tree_manager
+        manager.pause()
+        for row in (40, 2):
+            cursor = editor.textCursor()
+            cursor.setPosition(doc.findBlockByNumber(row).position())
+            cursor.insertText("y")
+        # Removing row 0's newline shifts the row 40 edit up to row 39
+        cursor.setPosition(doc.findBlockByNumber(1).position())
+        cursor.deletePreviousChar()
+        manager.unpause()
+
+        rows = set()
+        for first, last in manager.changed_rows:
+            rows.update(range(first, last + 1))
+        assert rows <= {0, 1, 39}
+        assert {0, 1, 39} <= rows
+
     def test_edits_inside_a_pause_wait_for_it(self, editor):
         """An edit session inside a pause doesn't end the pause"""
         editor.setPlainText("x = 1")
@@ -182,6 +203,17 @@ class TestPythonIndentRules:
 
 
 class TestSyntaxHighlighting:
+    def test_multi_cursor_typing_matches_full_highlight(self, editor):
+        """Rows between far-apart cursors keep their highlighting"""
+        from QCodeSitter.cursors.state import CursorState
+
+        editor.setPlainText("\n".join(f"x{i} = 'a{i}'" for i in range(30)))
+        doc = editor.document()
+        starts = [doc.findBlockByNumber(row).position() for row in (2, 25)]
+        editor.cursors.replace_all([CursorState(p, p) for p in starts])
+        editor.insert_text("def ")
+        assert_matches_full_highlight(editor)
+
     @staticmethod
     def _token_color(editor, line, token):
         block = editor.document().findBlockByNumber(line)

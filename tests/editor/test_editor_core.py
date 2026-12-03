@@ -156,6 +156,45 @@ class TestCursorMovement:
         cursor = editor.textCursor()
         assert cursor.blockNumber() == 1
 
+    @pytest.mark.parametrize(
+        ("key", "start", "end", "selected"),
+        [
+            (QtCore.Qt.Key.Key_Down, 10, 13, "e 2"),  # Middle of the last line
+            (QtCore.Qt.Key.Key_Up, 3, 0, "Lin"),  # Middle of the first line
+        ],
+    )
+    @pytest.mark.parametrize("shift", [False, True])
+    def test_vertical_move_past_edge_goes_to_document_edge(
+        self, editor, key, start, end, selected, shift
+    ):
+        editor.setPlainText("Line 1\nLine 2")
+        set_cursor_position(editor, start)
+        modifiers = (
+            QtCore.Qt.KeyboardModifier.ShiftModifier
+            if shift
+            else QtCore.Qt.KeyboardModifier.NoModifier
+        )
+        simulate_keypress(editor, key, modifiers=modifiers)
+        cursor = editor.textCursor()
+        assert cursor.position() == end
+        assert cursor.selectedText() == (selected if shift else "")
+
+    def test_down_keeps_column_across_short_line(self, editor):
+        editor.setPlainText("a" * 10 + "\n" + "b" * 4 + "\n" + "c" * 8)
+        set_cursor_position(editor, 6)
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        assert editor.textCursor().positionInBlock() == 4
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        assert editor.textCursor().positionInBlock() == 6
+
+    def test_horizontal_move_resets_goal_column(self, editor):
+        editor.setPlainText("a" * 10 + "\n" + "b" * 4 + "\n" + "c" * 8)
+        set_cursor_position(editor, 6)
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Left)
+        simulate_keypress(editor, QtCore.Qt.Key.Key_Down)
+        assert editor.textCursor().positionInBlock() == 3
+
     def test_move_home(self, editor):
         editor.setPlainText("    Hello")
         set_cursor_position(editor, 8)
